@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>贪吃蛇</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: #17202a;
+      color: #f7f7f7;
+      font-family: Arial, sans-serif;
+      user-select: none;
+    }
+
+    main {
+      text-align: center;
+    }
+
+    h1 {
+      margin: 20px 0 8px;
+      font-size: 32px;
+    }
+
+    #score {
+      margin-bottom: 14px;
+      color: #9ee37d;
+      font-size: 18px;
+    }
+
+    canvas {
+      display: block;
+      width: min(90vw, 480px);
+      height: min(90vw, 480px);
+      border: 4px solid #9ee37d;
+      border-radius: 8px;
+      background: #202b36;
+    }
+
+    p {
+      color: #aab7c4;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>贪吃蛇</h1>
+    <div id="score">得分：0</div>
+    <canvas id="game" width="480" height="480"></canvas>
+    <p>使用方向键或 WASD 移动，按空格暂停</p>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreText = document.getElementById("score");
+
+    const size = 20; // 每格大小
+    const columns = canvas.width / size;
+    const rows = canvas.height / size;
+    const speed = 120; // 数字越小，速度越快
+
+    let snake;
+    let direction;
+    let nextDirection;
+    let food;
+    let score;
+    let paused;
+    let gameOver;
+    let inputLocked;
+
+    function randomFood() {
+      do {
+        food = {
+          x: Math.floor(Math.random() * columns),
+          y: Math.floor(Math.random() * rows)
+        };
+      } while (snake.some(part => part.x === food.x && part.y === food.y));
+    }
+
+    function resetGame() {
+      snake = [
+        { x: 10, y: 10 },
+        { x: 9, y: 10 },
+        { x: 8, y: 10 }
+      ];
+      direction = { x: 1, y: 0 };
+      nextDirection = direction;
+      score = 0;
+      paused = false;
+      gameOver = false;
+      inputLocked = false;
+      scoreText.textContent = "得分：0";
+      randomFood();
+      draw();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#202b36";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#ff5f5f";
+      ctx.beginPath();
+      ctx.arc(
+        food.x * size + size / 2,
+        food.y * size + size / 2,
+        size / 2 - 2,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      snake.forEach((part, index) => {
+        ctx.fillStyle = index === 0 ? "#9ee37d" : "#66bb6a";
+        ctx.fillRect(part.x * size + 1, part.y * size + 1, size - 2, size - 2);
+      });
+
+      if (paused || gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.font = "bold 32px Arial";
+        ctx.fillText(gameOver ? "游戏结束" : "已暂停", canvas.width / 2, 220);
+        ctx.font = "18px Arial";
+        ctx.fillText(
+          gameOver ? "按回车重新开始" : "按空格继续",
+          canvas.width / 2,
+          260
+        );
+      }
+    }
+
+    function update() {
+      if (paused || gameOver) return;
+
+      direction = nextDirection;
+      inputLocked = false;
+      const head = {
+        x: snake[0].x + direction.x,
+        y: snake[0].y + direction.y
+      };
+
+      const hitWall =
+        head.x < 0 || head.x >= columns || head.y < 0 || head.y >= rows;
+      const willEat = head.x === food.x && head.y === food.y;
+      const hitSelf = snake.some((part, index) => {
+        if (index === snake.length - 1 && !willEat) return false;
+        return part.x === head.x && part.y === head.y;
+      });
+
+      if (hitWall || hitSelf) {
+        gameOver = true;
+        draw();
+        return;
+      }
+
+      snake.unshift(head);
+
+      if (willEat) {
+        score += 10;
+        scoreText.textContent = `得分：${score}`;
+        randomFood();
+      } else {
+        snake.pop();
+      }
+
+      draw();
+    }
+
+    function changeDirection(x, y) {
+      // 每个移动周期只接受一次方向输入，且不能直接掉头
+      if (inputLocked) return;
+      if (x === -direction.x && y === -direction.y) return;
+      nextDirection = { x, y };
+      inputLocked = true;
+    }
+
+    document.addEventListener("keydown", event => {
+      const keys = {
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        w: [0, -1],
+        s: [0, 1],
+        a: [-1, 0],
+        d: [1, 0],
+        W: [0, -1],
+        S: [0, 1],
+        A: [-1, 0],
+        D: [1, 0]
+      };
+
+      if (keys[event.key]) {
+        event.preventDefault();
+        changeDirection(...keys[event.key]);
+      }
+
+      if (event.code === "Space" && !gameOver) {
+        event.preventDefault();
+        paused = !paused;
+        draw();
+      }
+
+      if (event.key === "Enter" && gameOver) {
+        resetGame();
+      }
+    });
+
+    resetGame();
+    setInterval(update, speed);
+  </script>
+</body>
+</html>
